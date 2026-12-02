@@ -1,5 +1,9 @@
 staging/
 staging_fdd/
+dist/
 *.sed
 ~*.DDF
 *.pfx
+LanShareApp/bin/
+LanShareApp/obj/
+LanShareRelease/
