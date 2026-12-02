@@ -1,0 +1,5 @@
+staging/
+staging_fdd/
+*.sed
+~*.DDF
+*.pfx
