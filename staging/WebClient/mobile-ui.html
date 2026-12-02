@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LAN Share" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>LAN Share</title>
+  <style>
+    :root {
+      --bg: #0b0b0c;
+      --surface: #141416;
+      --surface-elevated: #1b1b1e;
+      --border: #27272b;
+      --border-strong: #36363c;
+      --cream: #f5efe6;
+      --cream-hover: #e8dece;
+      --sand: #d6c7b2;
+      --muted: #9c968d;
+      --live: #4ade80;
+      --danger: #f87171;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px 14px 34px;
+      background: var(--bg);
+      color: var(--cream);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px 6px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--cream);
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-qr-pill {
+      min-height: 32px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--cream);
+      color: var(--bg);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .btn-qr-pill:hover {
+      background: var(--cream-hover);
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 5, 6, 0.82);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 320px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .qr-frame {
+      background: var(--cream);
+      padding: 12px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qrCanvas {
+      display: block;
+      width: 210px;
+      height: 210px;
+      image-rendering: pixelated;
+    }
+
+    .qr-url {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--cream);
+      word-break: break-all;
+    }
+
+    .qr-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--cream);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--live);
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.55);
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--danger);
+      box-shadow: none;
+    }
+
+    .status-pill.offline {
+      color: var(--danger);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .incoming-card {
+      display: none;
+      background: linear-gradient(180deg, rgba(245, 239, 230, 0.07), rgba(20, 20, 22, 0.96));
+      border: 1px solid rgba(214, 199, 178, 0.45);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .incoming-card.visible {
+      display: flex;
+    }
+
+    .incoming-title {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--cream);
+    }
+
+    .dropzone {
+      width: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      padding: 16px 14px;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .dropzone:active {
+      transform: scale(0.99);
+    }
+
+    .dropzone.drag-over {
+      border-color: var(--cream);
+      background: rgba(245, 239, 230, 0.06);
+    }
+
+    .sr-only-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    .dropzone-title {
+      font-weight: 600;
+      font-size: 0.96rem;
+      color: var(--cream);
+    }
+
+    .dropzone-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .selected-summary {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--sand);
+    }
+
+    .selected-summary.visible {
+      display: flex;
+    }
+
+    .link-muted {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 6px;
+      min-height: auto;
+      cursor: pointer;
+    }
+
+    .link-muted:hover {
+      color: var(--cream);
+    }
+
+    .actions-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    button, .btn-link {
+      appearance: none;
+      border: none;
+      border-radius: 11px;
+      min-height: 44px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled), .btn-link:active {
+      transform: scale(0.985);
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-cream {
+      flex: 1;
+      background: var(--cream);
+      color: var(--bg);
+    }
+
+    .btn-cream:hover:not(:disabled) {
+      background: var(--cream-hover);
+    }
+
+    .btn-ghost {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--cream);
+      min-height: 36px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: #232327;
+    }
+
+    .btn-cancel {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      color: var(--danger);
+      padding: 10px 14px;
+    }
+
+    .progress-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .progress-wrap.visible {
+      display: flex;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--surface-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--cream);
+      transition: width 0.12s linear;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 500;
+    }
+
+    .banner.visible {
+      display: block;
+    }
+
+    .banner.success {
+      background: rgba(245, 239, 230, 0.08);
+      border: 1px solid rgba(214, 199, 178, 0.35);
+      color: var(--cream);
+    }
+
+    .banner.error {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+    }
+
+    .search-input {
+      display: none;
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--cream);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .search-input.visible {
+      display: block;
+    }
+
+    .search-input:focus {
+      border-color: var(--sand);
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .file-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--cream);
+      word-break: break-word;
+      text-decoration: none;
+      display: block;
+    }
+
+    .file-name:hover {
+      text-decoration: underline;
+    }
+
+    .file-sub {
+      margin-top: 3px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .file-sub .tag {
+      color: var(--sand);
+      font-weight: 600;
+    }
+
+    .btn-save {
+      background: var(--cream);
+      color: var(--bg);
+      min-height: 36px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      border-radius: 9px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-save:hover {
+      background: var(--cream-hover);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 12px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>LAN Share</h1>
+        <p>Offline local transfer</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-ghost" id="installAppBtn" style="display: none; min-height: 32px; padding: 6px 10px; border-radius: 999px; font-size: 0.76rem;">Install</button>
+        <button type="button" class="btn-qr-pill" id="showQrBtn">QR</button>
+        <div class="status-pill" id="connectionPill">
+          <span class="status-dot"></span>
+          <span id="connectionText">Connected</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="incoming-card" id="incomingCard" aria-live="polite">
+      <div class="card-header">
+        <h2 class="incoming-title" id="incomingTitle">New from laptop</h2>
+        <button type="button" class="link-muted" id="dismissIncomingBtn">Dismiss</button>
+      </div>
+      <div class="file-list" id="incomingList"></div>
+    </section>
+
+    <section class="card" aria-label="Share files to laptop">
+      <h2 class="card-title">Share to Laptop</h2>
+
+      <input id="fileInput" type="file" multiple class="sr-only-input" />
+      <button type="button" class="dropzone" id="dropzone">
+        <span class="dropzone-title">Tap to select files</span>
+        <span class="dropzone-sub">Photos, videos, documents, or archives</span>
+      </button>
+
+      <div class="selected-summary" id="selectedSummary">
+        <span id="selectedText"></span>
+        <button type="button" class="link-muted" id="clearSelectedBtn">Clear</button>
+      </div>
+
+      <div class="actions-row">
+        <button type="button" class="btn-cream" id="uploadBtn" disabled>Send Files</button>
+        <button type="button" class="btn-cancel" id="cancelBtn" style="display: none;">Cancel</button>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="progressPercent">0%</span>
+          <span id="progressBytes">0 B / 0 B</span>
+        </div>
+      </div>
+
+      <div class="banner" id="uploadBanner" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-label="Shared files">
+      <div class="card-header">
+        <h2 class="card-title">Files (<span id="fileCount">0</span>)</h2>
+        <button type="button" class="btn-ghost" id="refreshBtn">Refresh</button>
+      </div>
+
+      <input
+        type="search"
+        id="searchInput"
+        class="search-input"
+        placeholder="Filter files..."
+        aria-label="Filter files"
+      />
+
+      <div class="file-list" id="fileList">
+        <div class="empty-state">Loading files...</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-card">
+      <h2 class="card-title" id="qrModalTitle" style="color: var(--cream);">Scan to Connect</h2>
+      <div class="qr-frame">
+        <canvas id="qrCanvas" width="210" height="210"></canvas>
+      </div>
+      <div class="qr-url" id="qrUrlText"></div>
+      <p class="qr-hint">Scan from another device on the same Wi-Fi or hotspot</p>
+      <div class="actions-row" style="width: 100%;">
+        <button type="button" class="btn-cream" id="copyQrUrlBtn">Copy URL</button>
+        <button type="button" class="btn-ghost" id="closeQrBtn" style="min-height: 44px; padding: 10px 16px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const fileInput = document.getElementById("fileInput");
+      const dropzone = document.getElementById("dropzone");
+      const selectedSummary = document.getElementById("selectedSummary");
+      const selectedText = document.getElementById("selectedText");
+      const clearSelectedBtn = document.getElementById("clearSelectedBtn");
+      const uploadBtn = document.getElementById("uploadBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+      const progressWrap = document.getElementById("progressWrap");
+      const progressFill = document.getElementById("progressFill");
+      const progressPercent = document.getElementById("progressPercent");
+      const progressBytes = document.getElementById("progressBytes");
+      const uploadBanner = document.getElementById("uploadBanner");
+      const fileList = document.getElementById("fileList");
+      const fileCount = document.getElementById("fileCount");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const searchInput = document.getElementById("searchInput");
+      const incomingCard = document.getElementById("incomingCard");
+      const incomingTitle = document.getElementById("incomingTitle");
+      const incomingList = document.getElementById("incomingList");
+      const dismissIncomingBtn = document.getElementById("dismissIncomingBtn");
+      const connectionPill = document.getElementById("connectionPill");
+      const connectionText = document.getElementById("connectionText");
+      const showQrBtn = document.getElementById("showQrBtn");
+      const qrModal = document.getElementById("qrModal");
+      const qrCanvas = document.getElementById("qrCanvas");
+      const qrUrlText = document.getElementById("qrUrlText");
+      const copyQrUrlBtn = document.getElementById("copyQrUrlBtn");
+      const closeQrBtn = document.getElementById("closeQrBtn");
+      const installAppBtn = document.getElementById("installAppBtn");
+
+      let deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        installAppBtn.style.display = "inline-flex";
+      });
+
+      installAppBtn.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installAppBtn.style.display = "none";
+      });
+
+      const OfflineQr = (function () {
+        const SPECS = [
+          { v: 1, dataCw: 16, blocks: 1, bData: 16, bEc: 10 },
+          { v: 2, dataCw: 28, blocks: 1, bData: 28, bEc: 16 },
+          { v: 3, dataCw: 44, blocks: 1, bData: 44, bEc: 26 },
+          { v: 4, dataCw: 64, blocks: 2, bData: 32, bEc: 18 },
+          { v: 5, dataCw: 86, blocks: 2, bData: 43, bEc: 24 },
+          { v: 6, dataCw: 108, blocks: 4, bData: 27, bEc: 16 }
+        ];
+        const gfExp = new Uint8Array(512);
+        const gfLog = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          gfExp[i] = x;
+          gfLog[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+
+        function gfMul(a, b) {
+          return a === 0 || b === 0 ? 0 : gfExp[gfLog[a] + gfLog[b]];
+        }
+
+        function rsDivisor(deg) {
+          const res = new Uint8Array(deg);
+          res[deg - 1] = 1;
+          let root = 1;
+          for (let i = 0; i < deg; i++) {
+            for (let j = 0; j < deg; j++) {
+              res[j] = gfMul(res[j], root);
+              if (j + 1 < deg) res[j] ^= res[j + 1];
+            }
+            root = gfMul(root, 0x02);
+          }
+          return res;
+        }
+
+        function rsRemainder(data, div) {
+          const rem = new Uint8Array(div.length);
+          for (let k = 0; k < data.length; k++) {
+            const factor = data[k] ^ rem[0];
+            for (let i = 0; i < rem.length - 1; i++) rem[i] = rem[i + 1];
+            rem[rem.length - 1] = 0;
+            for (let i = 0; i < div.length; i++) rem[i] ^= gfMul(div[i], factor);
+          }
+          return rem;
+        }
+
+        function encode(text) {
+          const bytes = new TextEncoder().encode(text);
+          const spec = SPECS.find((s) => 4 + 8 + bytes.length * 8 <= s.dataCw * 8);
+          if (!spec) return null;
+
+          const bits = [];
+          const pushBits = (val, len) => {
+            for (let i = len - 1; i >= 0; i--) bits.push(((val >> i) & 1) !== 0);
+          };
+          pushBits(0b0100, 4);
+          pushBits(bytes.length, 8);
+          for (const b of bytes) pushBits(b, 8);
+          const term = Math.min(4, spec.dataCw * 8 - bits.length);
+          pushBits(0, term);
+          while (bits.length % 8 !== 0) bits.push(false);
+
+          const dataCw = new Uint8Array(spec.dataCw);
+          const count = bits.length / 8;
+          for (let i = 0; i < count; i++) {
+            let v = 0;
+            for (let b = 0; b < 8; b++) if (bits[i * 8 + b]) v |= 1 << (7 - b);
+            dataCw[i] = v;
+          }
+          for (let i = count; i < dataCw.length; i++) {
+            dataCw[i] = (i - count) % 2 === 0 ? 0xec : 0x11;
+          }
+
+          const div = rsDivisor(spec.bEc);
+          const dBlocks = [];
+          const eBlocks = [];
+          for (let b = 0; b < spec.blocks; b++) {
+            const blk = dataCw.slice(b * spec.bData, (b + 1) * spec.bData);
+            dBlocks.push(blk);
+            eBlocks.push(rsRemainder(blk, div));
+          }
+          const allCw = [];
+          for (let i = 0; i < spec.bData; i++) for (let b = 0; b < spec.blocks; b++) allCw.push(dBlocks[b][i]);
+          for (let i = 0; i < spec.bEc; i++) for (let b = 0; b < spec.blocks; b++) allCw.push(eBlocks[b][i]);
+
+          const size = 17 + spec.v * 4;
+          const mod = Array.from({ length: size }, () => new Uint8Array(size));
+          const fn = Array.from({ length: size }, () => new Uint8Array(size));
+          const setFn = (r, c, d) => { mod[r][c] = d ? 1 : 0; fn[r][c] = 1; };
+
+          for (let i = 0; i < size; i++) {
+            setFn(6, i, i % 2 === 0);
+            setFn(i, 6, i % 2 === 0);
+          }
+          const drawFinder = (cr, cc) => {
+            for (let dr = -4; dr <= 4; dr++) {
+              for (let dc = -4; dc <= 4; dc++) {
+                const r = cr + dr, c = cc + dc;
+                if (r >= 0 && r < size && c >= 0 && c < size) {
+                  const dist = Math.max(Math.abs(dr), Math.abs(dc));
+                  setFn(r, c, dist !== 2 && dist !== 4);
+                }
+              }
+            }
+          };
+          drawFinder(3, 3);
+          drawFinder(size - 4, 3);
+          drawFinder(3, size - 4);
+
+          if (spec.v >= 2) {
+            const p = size - 7;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                setFn(p + dr, p + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+              }
+            }
+          }
+          for (let i = 0; i <= 8; i++) if (i !== 6) { setFn(8, i, false); setFn(i, 8, false); }
+          for (let i = 0; i < 8; i++) setFn(8, size - 1 - i, false);
+          for (let i = 0; i < 7; i++) setFn(size - 1 - i, 8, false);
+          setFn(size - 8, 8, true);
+
+          let bitIdx = 0;
+          const totalBits = allCw.length * 8;
+          for (let right = size - 1; right >= 1; right -= 2) {
+            if (right === 6) right = 5;
+            for (let vert = 0; vert < size; vert++) {
+              for (let j = 0; j < 2; j++) {
+                const c = right - j;
+                const up = ((right + 1) & 2) === 0;
+                const r = up ? size - 1 - vert : vert;
+                if (!fn[r][c] && bitIdx < totalBits) {
+                  mod[r][c] = (allCw[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+                  bitIdx++;
+                }
+              }
+            }
+          }
+
+          const applyMask = (m) => {
+            for (let r = 0; r < size; r++) {
+              for (let c = 0; c < size; c++) {
+                if (fn[r][c]) continue;
+                let inv = false;
+                if (m === 0) inv = (r + c) % 2 === 0;
+                else if (m === 1) inv = r % 2 === 0;
+                else if (m === 2) inv = c % 3 === 0;
+                else if (m === 3) inv = (r + c) % 3 === 0;
+                else if (m === 4) inv = (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+                else if (m === 5) inv = ((r * c) % 2) + ((r * c) % 3) === 0;
+                else if (m === 6) inv = (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+                else if (m === 7) inv = (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+                if (inv) mod[r][c] ^= 1;
+              }
+            }
+          };
+
+          const drawFmt = (m) => {
+            let rem = m;
+            for (let i = 0; i < 10; i++) rem = (rem << 1) ^ (((rem >> 9) & 1) * 0x537);
+            const f = ((m << 10) | rem) ^ 0x5412;
+            for (let i = 0; i <= 5; i++) mod[8][i] = (f >> (14 - i)) & 1;
+            mod[8][7] = (f >> 8) & 1;
+            mod[8][8] = (f >> 7) & 1;
+            mod[7][8] = (f >> 6) & 1;
+            for (let i = 9; i < 15; i++) mod[14 - i][8] = (f >> (14 - i)) & 1;
+            for (let i = 0; i < 8; i++) mod[8][size - 1 - i] = (f >> i) & 1;
+            for (let i = 8; i < 15; i++) mod[size - 15 + i][8] = (f >> i) & 1;
+          };
+
+          let bestMask = 0, minDarkDiff = 1e9;
+          for (let m = 0; m < 8; m++) {
+            applyMask(m);
+            drawFmt(m);
+            let dark = 0;
+            for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) dark += mod[r][c];
+            const diff = Math.abs(dark * 2 - size * size);
+            if (diff < minDarkDiff) { minDarkDiff = diff; bestMask = m; }
+            applyMask(m);
+          }
+          applyMask(bestMask);
+          drawFmt(bestMask);
+          return mod;
+        }
+
+        function draw(canvas, text) {
+          const matrix = encode(text);
+          if (!matrix) return;
+          const n = matrix.length;
+          const q = 2;
+          const total = n + q * 2;
+          const ctx = canvas.getContext("2d");
+          const px = Math.floor(canvas.width / total);
+          const drawSize = px * total;
+          const offset = Math.floor((canvas.width - drawSize) / 2);
+          ctx.fillStyle = "#f5efe6";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#0b0b0c";
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              if (matrix[r][c]) ctx.fillRect(offset + (c + q) * px, offset + (r + q) * px, px, px);
+            }
+          }
+        }
+
+        return { draw };
+      })();
+
+      showQrBtn.addEventListener("click", () => {
+        const shareUrl = window.location.origin;
+        qrUrlText.textContent = shareUrl;
+        OfflineQr.draw(qrCanvas, shareUrl);
+        qrModal.classList.add("visible");
+      });
+
+      closeQrBtn.addEventListener("click", () => qrModal.classList.remove("visible"));
+      qrModal.addEventListener("click", (e) => {
+        if (e.target === qrModal) qrModal.classList.remove("visible");
+      });
+
+      copyQrUrlBtn.addEventListener("click", async () => {
+        const shareUrl = window.location.origin;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(shareUrl);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = shareUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          copyQrUrlBtn.textContent = "Copied!";
+          setTimeout(() => { copyQrUrlBtn.textContent = "Copy URL"; }, 1400);
+        } catch (_) {}
+      });
+
+      let queuedFiles = [];
+      let cachedFiles = [];
+      let knownFileKeys = null;
+      let pendingIncomingFiles = [];
+      let lastFilesSignature = null;
+      let isPolling = false;
+      let activeXhr = null;
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        const value = bytes / Math.pow(1024, idx);
+        return `${value.toFixed(idx === 0 ? 0 : value >= 100 ? 0 : 1)} ${units[idx]}`;
+      }
+
+      function showBanner(message, type) {
+        uploadBanner.textContent = message;
+        uploadBanner.className = `banner visible ${type}`;
+      }
+
+      function clearBanner() {
+        uploadBanner.textContent = "";
+        uploadBanner.className = "banner";
+      }
+
+      function setSelectedFiles(files) {
+        queuedFiles = Array.from(files || []);
+        clearBanner();
+
+        if (queuedFiles.length === 0) {
+          selectedSummary.classList.remove("visible");
+          selectedText.textContent = "";
+          uploadBtn.disabled = true;
+          return;
+        }
+
+        let totalBytes = 0;
+        for (const file of queuedFiles) {
+          totalBytes += file.size;
+        }
+
+        const label = queuedFiles.length === 1
+          ? queuedFiles[0].name
+          : `${queuedFiles.length} files selected`;
+
+        selectedText.textContent = `${label} • ${formatBytes(totalBytes)}`;
+        selectedSummary.classList.add("visible");
+        uploadBtn.disabled = false;
+      }
+
+      fileInput.addEventListener("change", () => setSelectedFiles(fileInput.files));
+
+      dropzone.addEventListener("click", () => {
+        if (!fileInput.disabled) {
+          fileInput.click();
+        }
+      });
+
+      clearSelectedBtn.addEventListener("click", () => {
+        fileInput.value = "";
+        setSelectedFiles([]);
+      });
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("drag-over");
+      });
+
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("drag-over");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          setSelectedFiles(e.dataTransfer.files);
+        }
+      });
+
+      function setUploadingState(isUploading) {
+        uploadBtn.disabled = isUploading || queuedFiles.length === 0;
+        fileInput.disabled = isUploading;
+        dropzone.disabled = isUploading;
+        clearSelectedBtn.disabled = isUploading;
+        cancelBtn.style.display = isUploading ? "inline-flex" : "none";
+        if (isUploading) {
+          progressWrap.classList.add("visible");
+        }
+      }
+
+      uploadBtn.addEventListener("click", async () => {
+        if (queuedFiles.length === 0 || activeXhr) return;
+
+        clearBanner();
+        const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB chunks for fast Wi-Fi throughput & retry safety
+        const MAX_RETRIES = 5;
+
+        let totalSelectedBytes = 0;
+        for (const file of queuedFiles) {
+          totalSelectedBytes += file.size;
+        }
+
+        const abortState = { aborted: false, currentXhr: null };
+        activeXhr = {
+          abort() {
+            abortState.aborted = true;
+            if (abortState.currentXhr) abortState.currentXhr.abort();
+          }
+        };
+
+        setUploadingState(true);
+        progressFill.style.width = "0%";
+        progressPercent.textContent = "0%";
+        progressBytes.textContent = `0 B / ${formatBytes(totalSelectedBytes)}`;
+
+        const startedAt = performance.now();
+        let completedBytes = 0;
+
+        function formatEta(seconds) {
+          if (!Number.isFinite(seconds) || seconds <= 0) return "";
+          if (seconds < 60) return `~${Math.ceil(seconds)}s left`;
+          const mins = Math.floor(seconds / 60);
+          const secs = Math.round(seconds % 60);
+          return `~${mins}m ${secs}s left`;
+        }
+
+        function updateProgressUi(loadedBytes) {
+          const pct = totalSelectedBytes > 0
+            ? Math.min(100, Math.round((loadedBytes / totalSelectedBytes) * 100))
+            : 100;
+          const elapsedSec = Math.max(0.25, (performance.now() - startedAt) / 1000);
+          const speedBps = loadedBytes / elapsedSec;
+          const remainingSec = speedBps > 0 ? (totalSelectedBytes - loadedBytes) / speedBps : 0;
+          const etaText = formatEta(remainingSec);
+
+          progressFill.style.width = `${pct}%`;
+          progressPercent.textContent = `${pct}% • ${formatBytes(speedBps)}/s${etaText ? " • " + etaText : ""}`;
+          progressBytes.textContent = `${formatBytes(loadedBytes)} / ${formatBytes(totalSelectedBytes)}`;
+        }
+
+        function sendChunk(uploadId, fileName, offset, totalSize, blob, isLast) {
+          return new Promise((resolve, reject) => {
+            if (abortState.aborted) {
+              reject(new DOMException("Aborted", "AbortError"));
+              return;
+            }
+            const xhr = new XMLHttpRequest();
+            abortState.currentXhr = xhr;
+
+            xhr.upload.addEventListener("progress", (e) => {
+              if (e.lengthComputable) {
+                updateProgressUi(completedBytes + e.loaded);
+              }
+            });
+
+            xhr.addEventListener("load", () => {
+              abortState.currentXhr = null;
+              if (xhr.status >= 200 && xhr.status < 300) {
+                resolve(xhr.responseText);
+              } else {
+                let errMsg = `HTTP ${xhr.status}`;
+                try {
+                  const parsed = JSON.parse(xhr.responseText);
+                  if (parsed && parsed.error) errMsg = parsed.error;
+                } catch (_) {}
+                reject(new Error(errMsg));
+              }
+            });
+
+            xhr.addEventListener("error", () => {
+              abortState.currentXhr = null;
+              reject(new Error("Network error"));
+            });
+
+            xhr.addEventListener("abort", () => {
+              abortState.currentXhr = null;
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+
+            xhr.open("POST", "/api/upload-chunk", true);
+            xhr.setRequestHeader("X-Upload-Id", uploadId);
+            xhr.setRequestHeader("X-File-Name", encodeURIComponent(fileName));
+            xhr.setRequestHeader("X-Chunk-Offset", String(offset));
+            xhr.setRequestHeader("X-Total-Size", String(totalSize));
+            xhr.setRequestHeader("X-Is-Last", isLast ? "1" : "0");
+            xhr.send(blob);
+          });
+        }
+
+        try {
+          let sentFiles = 0;
+          for (const file of queuedFiles) {
+            const uploadId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+            const totalSize = file.size;
+
+            if (totalSize === 0) {
+              await sendChunk(uploadId, file.name, 0, 0, new Blob([]), true);
+              sentFiles++;
+              continue;
+            }
+
+            let offset = 0;
+            while (offset < totalSize) {
+              const end = Math.min(offset + CHUNK_SIZE, totalSize);
+              const blob = file.slice(offset, end);
+              const isLast = end >= totalSize;
+
+              let attempt = 0;
+              while (true) {
+                try {
+                  await sendChunk(uploadId, file.name, offset, totalSize, blob, isLast);
+                  break;
+                } catch (err) {
+                  if (abortState.aborted || (err && err.name === "AbortError")) throw err;
+                  attempt++;
+                  if (attempt >= MAX_RETRIES) throw err;
+                  await new Promise((r) => setTimeout(r, 600 * attempt));
+                }
+              }
+
+              completedBytes += (end - offset);
+              offset = end;
+              updateProgressUi(completedBytes);
+            }
+            sentFiles++;
+          }
+
+          progressFill.style.width = "100%";
+          fileInput.value = "";
+          setSelectedFiles([]);
+          showBanner(`Sent ${sentFiles} file${sentFiles > 1 ? "s" : ""} to laptop.`, "success");
+          lastFilesSignature = null;
+          loadFiles(true);
+        } catch (err) {
+          if (abortState.aborted || (err && err.name === "AbortError")) {
+            showBanner("Transfer cancelled.", "error");
+          } else {
+            showBanner(`Transfer failed: ${err && err.message ? err.message : "Connection lost"}`, "error");
+          }
+        } finally {
+          activeXhr = null;
+          setUploadingState(false);
+        }
+      });
+
+      cancelBtn.addEventListener("click", () => {
+        if (activeXhr) {
+          activeXhr.abort();
+        }
+      });
+
+      function fileKey(file) {
+        return `${file.name}::${file.sizeBytes}::${file.lastModifiedUtc}`;
+      }
+
+      function createFileRow(file, buttonLabel, onAction) {
+        const row = document.createElement("div");
+        row.className = "file-row";
+
+        const meta = document.createElement("div");
+        meta.className = "file-meta";
+
+        const name = document.createElement("a");
+        name.className = "file-name";
+        name.href = `/api/download/${encodeURIComponent(file.name)}?view=1`;
+        name.target = "_blank";
+        name.rel = "noopener";
+        name.textContent = file.name;
+
+        const sub = document.createElement("div");
+        sub.className = "file-sub";
+        const isFromMobile = String(file.source || "").toLowerCase() === "mobile";
+
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = isFromMobile ? "Mobile" : "Laptop";
+
+        const sizeSpan = document.createElement("span");
+        sizeSpan.textContent = ` • ${formatBytes(file.sizeBytes)}`;
+
+        sub.appendChild(tag);
+        sub.appendChild(sizeSpan);
+
+        meta.appendChild(name);
+        meta.appendChild(sub);
+
+        const saveLink = document.createElement("a");
+        saveLink.className = "btn-link btn-save";
+        saveLink.href = `/api/download/${encodeURIComponent(file.name)}`;
+        saveLink.setAttribute("download", file.name);
+        saveLink.textContent = buttonLabel;
+        if (onAction) {
+          saveLink.addEventListener("click", onAction);
+        }
+
+        row.appendChild(meta);
+        row.appendChild(saveLink);
+        return row;
+      }
+
+      function renderIncomingBanner() {
+        incomingList.innerHTML = "";
+        if (pendingIncomingFiles.length === 0) {
+          incomingCard.classList.remove("visible");
+          return;
+        }
+
+        incomingTitle.textContent =
+          pendingIncomingFiles.length === 1
+            ? "New from laptop"
+            : `${pendingIncomingFiles.length} new files from laptop`;
+
+        for (const file of pendingIncomingFiles) {
+          incomingList.appendChild(
+            createFileRow(file, "Save", () => {
+              pendingIncomingFiles = pendingIncomingFiles.filter((f) => fileKey(f) !== fileKey(file));
+              setTimeout(renderIncomingBanner, 150);
+            })
+          );
+        }
+
+        incomingCard.classList.add("visible");
+      }
+
+      dismissIncomingBtn.addEventListener("click", () => {
+        pendingIncomingFiles = [];
+        renderIncomingBanner();
+      });
+
+      function detectNewLaptopFiles(files) {
+        const currentKeys = new Set(files.map(fileKey));
+        if (knownFileKeys === null) {
+          knownFileKeys = currentKeys;
+          return;
+        }
+
+        const newlyAddedFromPc = files.filter(
+          (f) => !knownFileKeys.has(fileKey(f)) && String(f.source || "").toLowerCase() !== "mobile"
+        );
+
+        if (newlyAddedFromPc.length > 0) {
+          for (const item of newlyAddedFromPc) {
+            if (!pendingIncomingFiles.some((p) => fileKey(p) === fileKey(item))) {
+              pendingIncomingFiles.unshift(item);
+            }
+          }
+          renderIncomingBanner();
+        }
+
+        knownFileKeys = currentKeys;
+      }
+
+      function renderFiles(files) {
+        searchInput.classList.toggle("visible", files.length > 6);
+
+        const query = searchInput.value.trim().toLowerCase();
+        const filtered = query
+          ? files.filter((f) => f.name.toLowerCase().includes(query))
+          : files;
+
+        fileCount.textContent = String(files.length);
+        fileList.innerHTML = "";
+
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = files.length === 0
+            ? "No files shared yet."
+            : "No matching files.";
+          fileList.appendChild(empty);
+          return;
+        }
+
+        for (const file of filtered) {
+          fileList.appendChild(createFileRow(file, "Save"));
+        }
+      }
+
+      async function loadFiles(silent = false) {
+        if (isPolling) return;
+        isPolling = true;
+        if (!silent) {
+          refreshBtn.disabled = true;
+        }
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        try {
+          const response = await fetch("/api/files", {
+            cache: "no-store",
+            signal: controller.signal
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const data = await response.json();
+          const nextFiles = Array.isArray(data) ? data : [];
+          const nextSig = nextFiles.map((f) => `${fileKey(f)}::${f.source || ""}`).join("|");
+
+          connectionPill.classList.remove("offline");
+          connectionText.textContent = "Connected";
+
+          if (nextSig !== lastFilesSignature) {
+            lastFilesSignature = nextSig;
+            cachedFiles = nextFiles;
+            detectNewLaptopFiles(cachedFiles);
+            renderFiles(cachedFiles);
+          }
+        } catch (err) {
+          connectionPill.classList.add("offline");
+          connectionText.textContent = "Offline";
+          if (!silent) {
+            lastFilesSignature = null;
+            fileList.innerHTML = "";
+            const errDiv = document.createElement("div");
+            errDiv.className = "empty-state";
+            errDiv.textContent = "Unable to reach laptop. Tap Refresh to retry.";
+            fileList.appendChild(errDiv);
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          isPolling = false;
+          if (!silent) {
+            refreshBtn.disabled = false;
+          }
+        }
+      }
+
+      refreshBtn.addEventListener("click", () => {
+        lastFilesSignature = null;
+        loadFiles(false);
+      });
+      searchInput.addEventListener("input", () => renderFiles(cachedFiles));
+
+      loadFiles(false);
+      setInterval(() => {
+        if (!document.hidden && !activeXhr) {
+          loadFiles(true);
+        }
+      }, 2500);
+    })();
+  </script>
+</body>
+</html>

@@ -1,25 +1,68 @@
-# Run this script once with internet access to bundle the .NET 8 Windows Desktop & ASP.NET Core runtimes
-# into a self-contained single-file LanShare-Setup.exe that works on ANY Windows 10/11 PC without installing .NET.
+param(
+    [string]$CertificatePath = (Join-Path $PSScriptRoot "LanSharePublisher.pfx"),
+    [string]$CertificatePassword = "lanshare-local",
+    [string]$TimestampServer = ""
+)
+
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $proj = Join-Path $repoRoot "LanShareApp\LanShareApp.csproj"
 $publishOut = Join-Path $PSScriptRoot "staging"
+$releaseOut = Join-Path $repoRoot "LanShareRelease"
 
 if (Test-Path $publishOut) {
     Remove-Item -Path $publishOut -Recurse -Force
 }
 
-dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $publishOut
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $publishOut
+
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed with exit code $LASTEXITCODE"
+}
+
+$cert = $null
+if (-not [string]::IsNullOrWhiteSpace($CertificatePath) -and (Test-Path $CertificatePath)) {
+    $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(
+        $CertificatePath,
+        $CertificatePassword,
+        [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+}
+
+function Invoke-SignFile {
+    param([string]$FilePath)
+    if ($null -eq $cert -or -not (Test-Path $FilePath)) {
+        return
+    }
+
+    if ([string]::IsNullOrWhiteSpace($TimestampServer)) {
+        Set-AuthenticodeSignature -FilePath $FilePath -Certificate $cert -HashAlgorithm SHA256 | Out-Null
+    }
+    else {
+        Set-AuthenticodeSignature -FilePath $FilePath -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer | Out-Null
+    }
+}
+
+$appExe = Join-Path $publishOut "LanShareApp.exe"
+Invoke-SignFile -FilePath $appExe
+
+# Keep LanShareRelease synced with the self-contained single-file portable build
+if (Test-Path $releaseOut) {
+    Remove-Item -Path $releaseOut -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $releaseOut | Out-Null
+Copy-Item $appExe $releaseOut -Force
+$htmlFile = Join-Path $publishOut "WebClient\mobile-ui.html"
+if (Test-Path $htmlFile) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $releaseOut "WebClient") | Out-Null
+    Copy-Item $htmlFile (Join-Path $releaseOut "WebClient\mobile-ui.html") -Force
+    Copy-Item $htmlFile (Join-Path $publishOut "mobile-ui.html") -Force
+}
 
 Copy-Item (Join-Path $PSScriptRoot "Install.cmd") $publishOut -Force
 Copy-Item (Join-Path $PSScriptRoot "Install.ps1") $publishOut -Force
 Copy-Item (Join-Path $PSScriptRoot "Uninstall.ps1") $publishOut -Force
-
-$htmlFile = Join-Path $publishOut "WebClient\mobile-ui.html"
-if (Test-Path $htmlFile) {
-    Copy-Item $htmlFile (Join-Path $publishOut "mobile-ui.html") -Force
-}
 
 $sedPath = Join-Path $PSScriptRoot "LanShare-SelfContained.sed"
 $targetExe = Join-Path $PSScriptRoot "LanShare-Setup.exe"
@@ -63,5 +106,10 @@ SourceFiles0=$publishOut
 %FILE4%=
 "@ | Set-Content -Path $sedPath -Encoding ASCII
 
-Start-Process -FilePath "iexpress.exe" -ArgumentList "/N", "/Q", $sedPath -Wait
+$proc = Start-Process -FilePath "iexpress.exe" -ArgumentList "/N", "/Q", $sedPath -Wait -PassThru
+if ($proc.ExitCode -ne 0) {
+    throw "iexpress failed with exit code $($proc.ExitCode)"
+}
+
+Invoke-SignFile -FilePath $targetExe
 Write-Host "Built self-contained installer: $targetExe" -ForegroundColor Green

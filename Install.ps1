@@ -21,6 +21,14 @@ $coreFiles = @(
     "LanShareApp.runtimeconfig.json"
 )
 
+# Remove stale files from prior installs before copying current package files
+foreach ($file in $coreFiles) {
+    $dest = Join-Path $installDir $file
+    if (Test-Path $dest) {
+        Remove-Item -Path $dest -Force -ErrorAction SilentlyContinue
+    }
+}
+
 foreach ($file in $coreFiles) {
     $src = Join-Path $sourceDir $file
     if (Test-Path $src) {
